@@ -1315,7 +1315,8 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
     });
     egui::ScrollArea::vertical()
         .id_salt("container-logs")
-        .max_height(220.0)
+        .auto_shrink([false, false])
+        .max_height(ui.available_height())
         .show(ui, |ui| {
             ui.monospace(logs_text.as_str());
         });
