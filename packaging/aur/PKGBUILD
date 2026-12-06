@@ -1,15 +1,15 @@
-# Maintainer: tu-nombre <tu@email>
+# Maintainer: marcant94 <mcantelar@gmail.com>
 pkgname=docker-desktop-lite
-pkgver=0.1.0
+pkgver=0.1.2
 pkgrel=1
 pkgdesc="Lightweight Docker desktop manager focused on reclaiming disk space (ES/EN, light/dark)"
 arch=('x86_64')
-url="https://github.com/TU_USUARIO/docker-desktop-lite"
-license=('MIT OR Apache-2.0')
-depends=('libx11' 'mesa')
-makedepends=('rust' 'cargo')
+url="https://github.com/marcant94/docker-desktop-lite"
+license=('MIT' 'Apache-2.0')
+depends=('libx11' 'libxcursor' 'libxrandr' 'libxi' 'libxinerama' 'libxkbcommon' 'mesa' 'wayland')
+makedepends=('rust')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('1e074405aaa05c8712bd9ba54d1e595383a65ada0c30f1aba05bcdc22b193550')
 
 build() {
   cd "$pkgname-$pkgver"
