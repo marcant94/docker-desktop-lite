@@ -41,10 +41,14 @@ esac
 sed -i -E "0,/^version = \".*\"/s//version = \"$NEW\"/" Cargo.toml
 cargo update -p docker-desktop-lite --precise "$NEW"
 
-# 2. Verificar que compila y pasa lints
+# 2. Verificar que compila y pasa lints.
+# El binario release lo compila GitHub Actions; validamos el perfil release
+# en un target temporal para no dejar cientos de MB en target/release.
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo build --release --locked
+CHECK_TARGET=$(mktemp -d)
+trap 'rm -rf "$CHECK_TARGET"' EXIT
+CARGO_TARGET_DIR="$CHECK_TARGET" cargo check --release --locked
 
 # 3. Commit + tag
 git add Cargo.toml Cargo.lock

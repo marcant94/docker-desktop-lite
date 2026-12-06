@@ -45,7 +45,9 @@ Instrucciones para agentes que trabajen en este repositorio.
 ## Release
 
 - `./desplegar.sh` desde `main`: sube la versión, actualiza `Cargo.lock`,
-  ejecuta fmt/clippy/build, commitea, crea el tag local y hace push a `release`.
+  ejecuta fmt/clippy/`cargo check --release` en un target temporal, commitea,
+  crea el tag local y hace push a `release`. El binario release lo compila
+  GitHub Actions; no hace falta `cargo build --release` en local.
 - `.github/workflows/release.yml` compila Linux y Windows, empaqueta `.deb`,
   calcula checksums y publica el GitHub Release.
 - No publiques a crates.io.
