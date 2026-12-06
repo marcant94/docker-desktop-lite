@@ -224,8 +224,6 @@ pub fn t(key: &str) -> String {
         (_, "status_dead") => "Dead",
         ("es", "exit_code") => "Código",
         (_, "exit_code") => "Exit",
-        ("es", "exit_code_help") => "Código de salida del contenedor",
-        (_, "exit_code_help") => "Container exit code",
         ("es", "less_than_second") => "menos de 1 s",
         (_, "less_than_second") => "less than 1s",
         _ => key,

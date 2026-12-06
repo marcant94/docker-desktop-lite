@@ -1201,7 +1201,7 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                     });
                                 });
                             });
-                            // Fechas: creado, estado y detalle (código de salida y tiempo).
+                            // Fechas: creado y estado con su tiempo.
                             row.col(|ui| {
                                 ui.vertical(|ui| {
                                     ui.small(format!(
@@ -1209,14 +1209,7 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                         i18n::t("created"),
                                         rel_time(c.created)
                                     ));
-                                    let (state, detail) = status_lines(&c.status);
-                                    ui.small(state);
-                                    if let Some(detail) = detail {
-                                        let resp = ui.small(detail);
-                                        if c.status.contains('(') {
-                                            resp.on_hover_text(i18n::t("exit_code_help"));
-                                        }
-                                    }
+                                    ui.small(short_status(&c.status));
                                 });
                             });
                             row.col(|ui| {
@@ -1494,6 +1487,20 @@ fn rel_secs(secs: i64) -> String {
         return i18n::t("less_than_second");
     }
     rel_time(chrono::Utc::now().timestamp() - secs)
+}
+
+/// Estado y tiempo en una sola línea, sin código de salida.
+fn short_status(status: &str) -> String {
+    let (kind, _code, secs) = parse_status(status);
+    let label = if kind == StatusKind::Unknown && !status.trim().is_empty() {
+        status.trim().to_string()
+    } else {
+        status_label(kind)
+    };
+    match secs {
+        Some(secs) => format!("{label} · {}", rel_secs(secs)),
+        None => label,
+    }
 }
 
 /// Estado principal y detalle (código de salida y tiempo) en dos líneas.
@@ -1927,5 +1934,14 @@ mod status_tests {
         let detail = detail.expect("debe haber detalle");
         assert!(detail.starts_with("Código 137"), "detalle: {detail}");
         assert!(detail.contains("hace 1 d"), "detalle: {detail}");
+    }
+
+    #[test]
+    fn short_status_omits_exit_code() {
+        i18n::set("es");
+        assert_eq!(
+            short_status("Exited (137) 43 hours ago"),
+            "Detenido · hace 1 d"
+        );
     }
 }
