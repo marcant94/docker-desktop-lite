@@ -1,0 +1,45 @@
+[package]
+name = "docker-desktop-lite"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight Docker desktop manager focused on reclaiming disk space (ES/EN, light/dark)"
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "docker-desktop-lite"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui_extras = { version = "0.37" }
+bollard = { version = "0.21", default-features = false, features = ["pipe", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rust-i18n = "3"
+directories = "6"
+open = "5"
+chrono = { version = "0.4", features = ["clock"] }
+
+[dev-dependencies]
+# Solo para los tests: valida que las fuentes embebidas parsean.
+ttf-parser = "0.25"
+
+[profile.release]
+opt-level = 3
+strip = true
+lto = true
+
+# `cargo run` (local-arrancar.sh), `cargo test` y `cargo clippy` usan `dev`
+# (y `test` hereda de `dev`). Sin esto, debuginfo + incremental generan
+# ~2,9 GB en target/debug. Es el antiguo perfil dev-release sin `inherits`:
+# Cargo no permite `inherits` en un perfil raíz como `dev`.
+# `desplegar.sh` y GitHub Actions siguen usando `release`.
+[profile.dev]
+opt-level = 1
+debug = false
+incremental = false
+strip = true
+lto = false
+

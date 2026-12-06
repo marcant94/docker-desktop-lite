@@ -1,0 +1,22 @@
+# Maintainer: tu-nombre <tu@email>
+pkgname=docker-desktop-lite
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Lightweight Docker desktop manager focused on reclaiming disk space (ES/EN, light/dark)"
+arch=('x86_64')
+url="https://github.com/TU_USUARIO/docker-desktop-lite"
+license=('MIT OR Apache-2.0')
+depends=('libx11' 'mesa')
+makedepends=('rust' 'cargo')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo build --release --locked
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+}

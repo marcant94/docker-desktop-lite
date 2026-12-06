@@ -1,0 +1,95 @@
+name: release
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libgl1-mesa-dev
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Cache cargo-deb
+        if: runner.os == 'Linux'
+        id: cache-cargo-deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-deb
+          key: cargo-deb-3.8.0-${{ runner.os }}
+      - name: Install cargo-deb
+        if: runner.os == 'Linux' && steps.cache-cargo-deb.outputs.cache-hit != 'true'
+        run: cargo install cargo-deb --version 3.8.0 --locked
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo deb --no-build
+          mkdir -p dist
+          cp target/debian/*.deb dist/
+          cp target/release/docker-desktop-lite dist/docker-desktop-lite-linux-x86_64
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          mkdir dist
+          copy target\release\docker-desktop-lite.exe dist\docker-desktop-lite-windows-x86_64.exe
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bins-${{ matrix.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compute version
+        id: ver
+        run: |
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          echo "last=$LAST_TAG" >> "$GITHUB_OUTPUT"
+          if [ -f Cargo.toml ]; then
+            V=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "version=$V" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${LAST_TAG#v}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt
+      - name: Create and push tag
+        run: |
+          TAG="v${{ steps.ver.outputs.version }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists, skipping creation"
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          files: dist/*
+          generate_release_notes: true

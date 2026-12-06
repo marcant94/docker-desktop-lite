@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Instrucciones para agentes que trabajen en este repositorio.
+
+## Comandos
+
+- Arrancar la app: `./local-arrancar.sh` (equivale a `cargo run`).
+- Tests: `cargo test`.
+- Formato y lints (obligatorios antes de dar por terminado un cambio):
+  `cargo fmt --check` y `cargo clippy --all-targets -- -D warnings`.
+- Build de release local, solo si hace falta: `cargo build --release`.
+  GitHub Actions genera los binarios al hacer push a la rama `release`.
+
+## Perfiles de compilación
+
+`[profile.dev]` está configurado a propósito como perfil ligero:
+`opt-level = 1`, `debug = false`, `incremental = false`, `strip = true`,
+`lto = false`. Así `cargo run`, `cargo test` y `cargo clippy` dejan
+`target/debug` en ~894 MB en vez de ~2,9 GB.
+
+- No añadas un perfil alternativo tipo `dev-release`; el perfil `dev` ya cumple
+  esa función.
+- No cambies estos ajustes sin medir el tamaño de `target/`.
+- Para recuperar espacio: `cargo clean --profile dev`.
+- `target/` y `bin/` son artefactos: no los edites.
+
+## Estructura
+
+- `src/main.rs` — entrada eframe y fuentes.
+- `src/ui.rs` — interfaz egui: vistas, tablas, diálogos y panel de ajustes.
+- `src/docker.rs` — cliente Docker vía bollard.
+- `src/i18n.rs` — cadenas ES/EN; todo texto visible usa `i18n::t("clave")`.
+- `src/theme.rs` — temas claro/oscuro/HUD y acentos.
+- `src/settings.rs` — preferencias en `~/.config/docker-desktop-lite/settings.json`.
+- `assets/fonts/` — fuentes embebidas del tema HUD (no sustituir sin revisar licencias).
+
+## Convenciones
+
+- Los tests son módulos `#[cfg(test)]` dentro de cada archivo; no hay `tests/`.
+- Al añadir una cadena de UI, añade su traducción ES y EN en `src/i18n.rs`.
+- La app necesita el socket de Docker local para probarse manualmente.
+- Responde y documenta en español, como el resto del repositorio.
+- Los mensajes de commit deben ir en español.
+
+## Release
+
+- `./desplegar.sh` desde `main`: sube la versión, actualiza `Cargo.lock`,
+  ejecuta fmt/clippy/build, commitea, crea el tag local y hace push a `release`.
+- `.github/workflows/release.yml` compila Linux y Windows, empaqueta `.deb`,
+  calcula checksums y publica el GitHub Release.
+- No publiques a crates.io.
