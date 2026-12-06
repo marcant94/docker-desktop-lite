@@ -752,7 +752,7 @@ impl App {
                         state_badge(ui, &c.state);
                         ui.end_row();
                         ui.strong(i18n::t("status"));
-                        ui.label(&c.status);
+                        ui.label(localize_status(&c.status));
                         ui.end_row();
                         ui.strong(i18n::t("image"));
                         ui.monospace(&c.image);
@@ -1201,7 +1201,7 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                     });
                                 });
                             });
-                            // Fechas: creado hace X + estado localizado (Up / Exited).
+                            // Fechas: creado, estado y detalle (código de salida y tiempo).
                             row.col(|ui| {
                                 ui.vertical(|ui| {
                                     ui.small(format!(
@@ -1209,7 +1209,14 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                         i18n::t("created"),
                                         rel_time(c.created)
                                     ));
-                                    ui.small(format!("({})", localize_status(&c.status)));
+                                    let (state, detail) = status_lines(&c.status);
+                                    ui.small(state);
+                                    if let Some(detail) = detail {
+                                        let resp = ui.small(detail);
+                                        if c.status.contains('(') {
+                                            resp.on_hover_text(i18n::t("exit_code_help"));
+                                        }
+                                    }
                                 });
                             });
                             row.col(|ui| {
@@ -1382,33 +1389,139 @@ fn rel_time(ts: i64) -> String {
     }
 }
 
-/// Traduce el status del daemon ("Up 28 minutes (Paused)", "Exited (0)…")
-/// al idioma activo. Si ya está pausado, no repite "(Paused)".
-fn localize_status(status: &str) -> String {
-    let es = crate::i18n::get() == "es";
-    let mut s = status.to_string();
-    if es {
-        s = s.replace("Up ", "En ejecución ");
-        s = s.replace("Exited ", "Detenido ");
-        s = s.replace("Created", "Creado");
-        s = s.replace("Paused", "en pausa");
-        s = s.replace("Restarting", "reiniciando");
-        s = s.replace("Removing", "eliminando");
-        s = s.replace("Dead", "muerto");
-        // "Up 28 minutes (Paused)" -> el badge ya dice pausado, sobra el paréntesis.
-        if let Some(i) = s.find(" (en pausa)") {
-            s.truncate(i);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StatusKind {
+    Running,
+    Paused,
+    Exited,
+    Created,
+    Restarting,
+    Removing,
+    Dead,
+    Unknown,
+}
+
+/// Convierte el status de Docker ("Exited (137) 43 hours ago") en estado,
+/// código de salida y duración en segundos.
+fn parse_status(status: &str) -> (StatusKind, Option<i64>, Option<i64>) {
+    let s = status.trim();
+    if let Some(rest) = s.strip_prefix("Up ") {
+        let paused = rest.ends_with("(Paused)");
+        let rest = if paused {
+            rest.trim_end_matches("(Paused)").trim()
+        } else {
+            rest
+        };
+        let kind = if paused {
+            StatusKind::Paused
+        } else {
+            StatusKind::Running
+        };
+        return (kind, None, parse_docker_duration(rest));
+    }
+    for (prefix, kind) in [
+        ("Exited ", StatusKind::Exited),
+        ("Restarting ", StatusKind::Restarting),
+    ] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            let (code, secs) = parse_code_and_duration(rest);
+            return (kind, code, secs);
         }
-    } else if let Some(i) = s.find(" (Paused)") {
-        s.truncate(i);
     }
-    // "About an hour" -> formato corto coherente con rel_time.
-    if es {
-        s = s.replace("About an hour", "alrededor de 1 h");
-        s = s.replace("About a minute", "alrededor de 1 min");
-        s = s.replace("Less than a second", "menos de 1 s");
+    let kind = match s {
+        "Created" => StatusKind::Created,
+        "Removing" => StatusKind::Removing,
+        "Dead" => StatusKind::Dead,
+        "Paused" => StatusKind::Paused,
+        _ => StatusKind::Unknown,
+    };
+    (kind, None, None)
+}
+
+/// Separa "(137) 43 hours ago" en código de salida y duración.
+fn parse_code_and_duration(s: &str) -> (Option<i64>, Option<i64>) {
+    let s = s.trim();
+    if let Some(rest) = s.strip_prefix('(') {
+        if let Some(end) = rest.find(')') {
+            let code = rest[..end].trim().parse().ok();
+            return (code, parse_docker_duration(&rest[end + 1..]));
+        }
     }
-    s
+    (None, parse_docker_duration(s))
+}
+
+/// "43 hours ago", "About an hour", "Less than a second" -> segundos.
+fn parse_docker_duration(s: &str) -> Option<i64> {
+    let s = s.trim();
+    let s = s.strip_suffix(" ago").unwrap_or(s).trim();
+    match s.to_ascii_lowercase().as_str() {
+        "less than a second" => return Some(0),
+        "about a minute" => return Some(60),
+        "about an hour" => return Some(3600),
+        _ => {}
+    }
+    let mut parts = s.split_whitespace();
+    let n: i64 = parts.next()?.parse().ok()?;
+    let unit = parts.next()?.trim_end_matches('s').to_ascii_lowercase();
+    let mult = match unit.as_str() {
+        "second" => 1,
+        "minute" => 60,
+        "hour" => 3600,
+        "day" => 86400,
+        "week" => 604800,
+        "month" => 2_592_000,
+        "year" => 31_536_000,
+        _ => return None,
+    };
+    Some(n * mult)
+}
+
+fn status_label(kind: StatusKind) -> String {
+    match kind {
+        StatusKind::Running => i18n::t("status_running"),
+        StatusKind::Paused => i18n::t("status_paused"),
+        StatusKind::Exited => i18n::t("status_exited"),
+        StatusKind::Created => i18n::t("status_created"),
+        StatusKind::Restarting => i18n::t("status_restarting"),
+        StatusKind::Removing => i18n::t("status_removing"),
+        StatusKind::Dead => i18n::t("status_dead"),
+        StatusKind::Unknown => "—".to_string(),
+    }
+}
+
+fn rel_secs(secs: i64) -> String {
+    if secs <= 0 {
+        return i18n::t("less_than_second");
+    }
+    rel_time(chrono::Utc::now().timestamp() - secs)
+}
+
+/// Estado principal y detalle (código de salida y tiempo) en dos líneas.
+fn status_lines(status: &str) -> (String, Option<String>) {
+    let (kind, code, secs) = parse_status(status);
+    let label = if kind == StatusKind::Unknown && !status.trim().is_empty() {
+        status.trim().to_string()
+    } else {
+        status_label(kind)
+    };
+    let mut parts = Vec::new();
+    if let Some(code) = code {
+        parts.push(format!("{} {code}", i18n::t("exit_code")));
+    }
+    if let Some(secs) = secs {
+        parts.push(rel_secs(secs));
+    }
+    let detail = (!parts.is_empty()).then(|| parts.join(" · "));
+    (label, detail)
+}
+
+/// Versión de una sola línea para el panel de detalles.
+fn localize_status(status: &str) -> String {
+    let (state, detail) = status_lines(status);
+    match detail {
+        Some(detail) => format!("{state} · {detail}"),
+        None => state,
+    }
 }
 
 fn view_images(
@@ -1773,5 +1886,46 @@ mod cache_tests {
         ] {
             assert_ne!(prune_label(kind, all), key, "clave sin traducir: {key}");
         }
+    }
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::*;
+
+    #[test]
+    fn parses_common_docker_statuses() {
+        assert_eq!(
+            parse_status("Exited (137) 43 hours ago"),
+            (StatusKind::Exited, Some(137), Some(43 * 3600))
+        );
+        assert_eq!(
+            parse_status("Up 28 minutes (Paused)"),
+            (StatusKind::Paused, None, Some(28 * 60))
+        );
+        assert_eq!(
+            parse_status("Up About an hour"),
+            (StatusKind::Running, None, Some(3600))
+        );
+        assert_eq!(
+            parse_status("Restarting (1) 2 seconds ago"),
+            (StatusKind::Restarting, Some(1), Some(2))
+        );
+        assert_eq!(
+            parse_status("Exited (0) Less than a second ago"),
+            (StatusKind::Exited, Some(0), Some(0))
+        );
+        assert_eq!(parse_status("Created"), (StatusKind::Created, None, None));
+        assert_eq!(parse_status("algo raro"), (StatusKind::Unknown, None, None));
+    }
+
+    #[test]
+    fn status_lines_explain_exit_code_and_time() {
+        i18n::set("es");
+        let (state, detail) = status_lines("Exited (137) 43 hours ago");
+        assert_eq!(state, "Detenido");
+        let detail = detail.expect("debe haber detalle");
+        assert!(detail.starts_with("Código 137"), "detalle: {detail}");
+        assert!(detail.contains("hace 1 d"), "detalle: {detail}");
     }
 }
