@@ -1,0 +1,18 @@
+# Maintainer: marcant94 <mcantelar@gmail.com>
+pkgname=docker-desktop-lite-bin
+pkgver=0.1.2
+pkgrel=1
+pkgdesc="Lightweight Docker desktop manager focused on reclaiming disk space (ES/EN, light/dark) - prebuilt binary"
+arch=('x86_64')
+url="https://github.com/marcant94/docker-desktop-lite"
+license=('MIT' 'Apache-2.0')
+depends=('libx11' 'libxcursor' 'libxrandr' 'libxi' 'libxinerama' 'libxkbcommon' 'mesa' 'wayland')
+provides=('docker-desktop-lite')
+conflicts=('docker-desktop-lite')
+options=('!strip')
+source=("docker-desktop-lite-linux-x86_64::$url/releases/download/v$pkgver/docker-desktop-lite-linux-x86_64")
+sha256sums=('47521063560cdf303049f9dfe4ac36c5b44912fd878e6567330a8f73fe6a59eb')
+
+package() {
+  install -Dm755 "$srcdir/docker-desktop-lite-linux-x86_64" "$pkgdir/usr/bin/docker-desktop-lite"
+}

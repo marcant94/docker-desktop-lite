@@ -8,6 +8,7 @@ url="https://github.com/marcant94/docker-desktop-lite"
 license=('MIT' 'Apache-2.0')
 depends=('libx11' 'libxcursor' 'libxrandr' 'libxi' 'libxinerama' 'libxkbcommon' 'mesa' 'wayland')
 makedepends=('rust')
+conflicts=('docker-desktop-lite-bin')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('1e074405aaa05c8712bd9ba54d1e595383a65ada0c30f1aba05bcdc22b193550')
 

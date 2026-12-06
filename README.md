@@ -45,4 +45,4 @@ tag `v*`; `desplegar.sh` solo valida el perfil release con `cargo check`.
 
 Cada tag `v*` dispara `.github/workflows/release.yml`: compila en Linux y Windows,
 genera `.deb`/`.rpm` (vía cargo-deb / nfpm) y los publica en GitHub Releases.
-Ver `packaging/` para AUR (PKGBUILD) y COPR (spec).
+Ver `packaging/` para AUR (`docker-desktop-lite` y `docker-desktop-lite-bin`) y COPR (spec).
