@@ -1573,6 +1573,7 @@ fn view_images(
     });
     egui_extras::TableBuilder::new(ui)
         .striped(true)
+        .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
         .column(egui_extras::Column::auto())
         .column(egui_extras::Column::initial(280.0).clip(true))
         .column(egui_extras::Column::auto())
