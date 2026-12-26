@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Docker Desktop Lite
+Comment=Lightweight Docker desktop manager focused on reclaiming disk space
+Exec=docker-desktop-lite
+Icon=docker-desktop-lite
+Terminal=false
+Categories=Development;

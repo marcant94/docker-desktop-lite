@@ -47,5 +47,12 @@ tag `v*`; `desplegar.sh` solo valida el perfil release con `cargo check`.
 ## Releases
 
 Cada tag `v*` dispara `.github/workflows/release.yml`: compila en Linux y Windows,
-genera `.deb`/`.rpm` (vía cargo-deb / nfpm) y los publica en GitHub Releases.
+genera binarios, `.deb` (cargo-deb) y `.AppImage` (`packaging/appimage/build.sh`) y
+los publica en GitHub Releases.
 Ver `packaging/` para AUR (`docker-desktop-lite` y `docker-desktop-lite-bin`) y COPR (spec).
+
+Para generar un AppImage en local, tras `cargo build --release`:
+
+```sh
+./packaging/appimage/build.sh
+```
