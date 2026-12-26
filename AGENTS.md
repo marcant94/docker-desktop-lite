@@ -31,8 +31,12 @@ Instrucciones para agentes que trabajen en este repositorio.
 - `src/docker.rs` — cliente Docker vía bollard.
 - `src/i18n.rs` — cadenas ES/EN; todo texto visible usa `i18n::t("clave")`.
 - `src/theme.rs` — temas claro/oscuro/HUD y acentos.
+- `src/icons.rs` — iconos de la interfaz (códigos PUA de Phosphor); el texto
+  visible va en `i18n`, pero los iconos de botones usan estas constantes.
 - `src/settings.rs` — preferencias en `~/.config/docker-desktop-lite/settings.json`.
-- `assets/fonts/` — fuentes embebidas del tema HUD (no sustituir sin revisar licencias).
+- `assets/fonts/` — fuentes embebidas: Orbitron y Share Tech Mono (tema HUD) y
+  el subconjunto de Phosphor Icons (iconos). No sustituir sin revisar
+  licencias; el subconjunto se regenera con `assets/fonts/regen-phosphor.sh`.
 
 ## Convenciones
 

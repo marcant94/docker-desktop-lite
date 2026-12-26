@@ -1,5 +1,6 @@
 mod docker;
 mod i18n;
+mod icons;
 mod settings;
 mod theme;
 mod ui;
@@ -99,6 +100,21 @@ fn setup_fonts(ctx: &eframe::egui::Context) {
             .font_data
             .insert(name.to_string(), FontData::from_static(data).into());
     }
+    // Iconos: subconjunto de Phosphor (MIT, ~6 KB). Los códigos PUA no
+    // existen en ninguna otra fuente, así que van al final como último
+    // recurso de las familias base (y, por copia, también de las del HUD).
+    fonts.font_data.insert(
+        "PhosphorIcons".to_string(),
+        FontData::from_static(include_bytes!("../assets/fonts/Phosphor-Subset.ttf")).into(),
+    );
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("PhosphorIcons".to_string());
+    }
+
     let fallback = fonts
         .families
         .get(&FontFamily::Proportional)
@@ -212,5 +228,68 @@ mod hud_font_tests {
             });
         }
         assert!(missing.is_empty(), "glifos sin resolver: {missing:?}");
+    }
+
+    /// Cada constante de `icons` debe existir en el subconjunto de Phosphor:
+    /// si se edita el código de un icono o se olvida regenerar el TTF, falla.
+    #[test]
+    fn every_icon_exists_in_the_phosphor_subset() {
+        use crate::icons;
+        let ctx = eframe::egui::Context::default();
+        let mut fonts = eframe::egui::FontDefinitions::default();
+        fonts.font_data.insert(
+            "PhosphorOnly".to_string(),
+            eframe::egui::FontData::from_static(include_bytes!(
+                "../assets/fonts/Phosphor-Subset.ttf"
+            ))
+            .into(),
+        );
+        fonts.families.insert(
+            eframe::egui::FontFamily::Name("PhosphorOnly".into()),
+            vec!["PhosphorOnly".to_string()],
+        );
+        ctx.set_fonts(fonts);
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+
+        let font =
+            eframe::egui::FontId::new(14.0, eframe::egui::FontFamily::Name("PhosphorOnly".into()));
+        for (name, ch) in icons::ALL {
+            let c = ch.chars().next().unwrap();
+            assert!(
+                ctx.fonts_mut(|f| f.has_glyph(&font, c)),
+                "el icono {name} (U+{:04X}) no está en Phosphor-Subset.ttf; \
+                 añádelo a assets/fonts/regen-phosphor.sh y regenéralo",
+                c as u32
+            );
+        }
+    }
+
+    /// Tras `setup_fonts`, los iconos deben resolverse en TODAS las familias
+    /// que usa la interfaz (proporcional, monoespaciada y las dos del HUD).
+    #[test]
+    fn every_icon_resolves_in_all_ui_families() {
+        use crate::icons;
+        let ctx = eframe::egui::Context::default();
+        super::setup_fonts(&ctx);
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+
+        let families = [
+            eframe::egui::FontFamily::Proportional,
+            eframe::egui::FontFamily::Monospace,
+            eframe::egui::FontFamily::Name(theme::FAMILY_DISPLAY.into()),
+            eframe::egui::FontFamily::Name(theme::FAMILY_TERM.into()),
+        ];
+        for fam in families {
+            let font = eframe::egui::FontId::new(14.0, fam.clone());
+            for (name, ch) in icons::ALL {
+                let c = ch.chars().next().unwrap();
+                assert!(
+                    ctx.fonts_mut(|f| f.has_glyph(&font, c)),
+                    "el icono {name} no resuelve en {fam:?}"
+                );
+            }
+        }
     }
 }

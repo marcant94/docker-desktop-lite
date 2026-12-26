@@ -8,6 +8,7 @@ use crate::docker::{
     VolumeInfo,
 };
 use crate::i18n;
+use crate::icons;
 use crate::settings::{apply_font_settings, Settings};
 use crate::theme::{self, Accent, Theme};
 
@@ -65,7 +66,7 @@ fn state_badge(ui: &mut egui::Ui, state: &str) {
             ui.set_max_size(egui::vec2(64.0, 18.0));
             ui.centered_and_justified(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("● {state}"))
+                    egui::RichText::new(format!("{} {state}", icons::CIRCLE))
                         .size(11.0)
                         .color(fg),
                 );
@@ -78,7 +79,7 @@ fn state_badge(ui: &mut egui::Ui, state: &str) {
 /// A 18 px de alto no admite chaflanes grandes; 5 px se lee bien y da el
 /// aire "técnico" del HUD sin comer el texto.
 fn hud_badge(ui: &mut egui::Ui, state: &str, bg: egui::Color32, fg: egui::Color32) {
-    let text = format!("● {state}");
+    let text = format!("{} {state}", icons::CIRCLE);
     let font = egui::FontId::proportional(11.0);
     let galley = ui.painter().layout_no_wrap(text, font, fg);
 
@@ -687,7 +688,7 @@ impl eframe::App for App {
                     // El engranaje actúa como conmutador: se marca mientras
                     // el panel está abierto, igual que las pestañas activas.
                     if ui
-                        .selectable_label(self.settings_open, "⚙")
+                        .selectable_label(self.settings_open, icons::GEAR)
                         .on_hover_text(i18n::t("settings_title"))
                         .hand(ui)
                         .clicked()
@@ -696,9 +697,9 @@ impl eframe::App for App {
                     }
                     let mut th = self.theme;
                     let th_label = match th {
-                        Theme::Light => format!("☀ {}", i18n::t("theme_light")),
-                        Theme::Dark => format!("☾ {}", i18n::t("theme_dark")),
-                        Theme::Hud => format!("✦ {}", i18n::t("theme_hud")),
+                        Theme::Light => format!("{} {}", icons::SUN, i18n::t("theme_light")),
+                        Theme::Dark => format!("{} {}", icons::MOON, i18n::t("theme_dark")),
+                        Theme::Hud => format!("{} {}", icons::SPARKLE, i18n::t("theme_hud")),
                     };
                     let combo = egui::ComboBox::from_id_salt("theme")
                         .selected_text(th_label)
@@ -706,19 +707,19 @@ impl eframe::App for App {
                             ui.selectable_value(
                                 &mut th,
                                 Theme::Light,
-                                format!("☀ {}", i18n::t("theme_light")),
+                                format!("{} {}", icons::SUN, i18n::t("theme_light")),
                             )
                             .hand(ui);
                             ui.selectable_value(
                                 &mut th,
                                 Theme::Dark,
-                                format!("☾ {}", i18n::t("theme_dark")),
+                                format!("{} {}", icons::MOON, i18n::t("theme_dark")),
                             )
                             .hand(ui);
                             ui.selectable_value(
                                 &mut th,
                                 Theme::Hud,
-                                format!("✦ {}", i18n::t("theme_hud")),
+                                format!("{} {}", icons::SPARKLE, i18n::t("theme_hud")),
                             )
                             .hand(ui);
                         });
@@ -861,7 +862,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.heading(&c.names);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("✕").hand(ui).clicked() {
+                        if ui.button(icons::CLOSE).hand(ui).clicked() {
                             self.detail_id = None;
                         }
                     });
@@ -908,8 +909,10 @@ impl App {
                             ui.end_row();
                             ui.strong("NET");
                             ui.label(format!(
-                                "↓ {} / ↑ {}",
+                                "{} {} / {} {}",
+                                icons::ARROW_DOWN,
                                 fmt_bytes(s.net_rx as i64),
+                                icons::ARROW_UP,
                                 fmt_bytes(s.net_tx as i64)
                             ));
                             ui.end_row();
@@ -965,7 +968,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.heading(i18n::t("settings_title"));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("✕").hand(ui).clicked() {
+                        if ui.button(icons::CLOSE).hand(ui).clicked() {
                             close = true;
                         }
                     });
@@ -1312,9 +1315,11 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                                 mini_bar(ui, "CPU", s.cpu_pct);
                                                 mini_bar(ui, "MEM", s.mem_pct);
                                                 ui.small(format!(
-                                                    "{} ↓{} ↑{}",
+                                                    "{} {}{} {}{}",
                                                     fmt_bytes(s.mem_usage as i64),
+                                                    icons::ARROW_DOWN,
                                                     fmt_bytes(s.net_rx as i64),
+                                                    icons::ARROW_UP,
                                                     fmt_bytes(s.net_tx as i64),
                                                 ));
                                             } else {
@@ -1325,8 +1330,10 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                                     s.mem_pct
                                                 ));
                                                 ui.small(format!(
-                                                    "NET ↓{} ↑{}",
+                                                    "NET {}{} {}{}",
+                                                    icons::ARROW_DOWN,
                                                     fmt_bytes(s.net_rx as i64),
+                                                    icons::ARROW_UP,
                                                     fmt_bytes(s.net_tx as i64),
                                                 ));
                                             }
@@ -1370,15 +1377,15 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                     // 1) Arrancar/Parar (toggle según estado).
                                     let (icon1, tip1, act1) =
                                         if c.state == "running" || c.state == "paused" {
-                                            ("■", i18n::t("stop"), "stop")
+                                            (icons::STOP, i18n::t("stop"), "stop")
                                         } else {
-                                            ("▶", i18n::t("start"), "start")
+                                            (icons::PLAY, i18n::t("start"), "start")
                                         };
                                     // 2) Pausar/Reanudar (toggle; deshabilitado si no aplica).
                                     let (icon2, tip2, act2) = if c.state == "paused" {
-                                        ("▶", i18n::t("resume"), "resume")
+                                        (icons::PLAY, i18n::t("resume"), "resume")
                                     } else {
-                                        ("‖", i18n::t("pause"), "pause")
+                                        (icons::PAUSE, i18n::t("pause"), "pause")
                                     };
                                     let pause_enabled = c.state == "running" || c.state == "paused";
                                     // 3) Reiniciar (running y paused, como en Portainer).
@@ -1390,11 +1397,16 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                     let acts: Vec<(&str, String, &str, bool)> = vec![
                                         (icon1, tip1, act1, true),
                                         (icon2, tip2, act2, pause_enabled),
-                                        ("↻", i18n::t("restart"), "restart", pause_enabled),
-                                        ("⏻", i18n::t("kill"), "kill", pause_enabled),
-                                        ("🗑", i18n::t("remove"), "remove", can_remove),
-                                        ("☰", i18n::t("logs"), "logs", true),
-                                        ("ℹ", i18n::t("details"), "details", true),
+                                        (
+                                            icons::RESTART,
+                                            i18n::t("restart"),
+                                            "restart",
+                                            pause_enabled,
+                                        ),
+                                        (icons::POWER, i18n::t("kill"), "kill", pause_enabled),
+                                        (icons::TRASH, i18n::t("remove"), "remove", can_remove),
+                                        (icons::LOGS, i18n::t("logs"), "logs", true),
+                                        (icons::INFO, i18n::t("details"), "details", true),
                                     ];
                                     for (icon, tip, action, enabled) in acts {
                                         let resp = ui.add_enabled(
@@ -1454,7 +1466,7 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
     };
     ui.horizontal(|ui| {
         ui.heading(logs_title);
-        if !logs_id.is_empty() && action_button(ui, "✕", i18n::t("close")).clicked() {
+        if !logs_id.is_empty() && action_button(ui, icons::CLOSE, i18n::t("close")).clicked() {
             logs_id.clear();
             logs_text.clear();
         }
@@ -1690,7 +1702,7 @@ fn view_images(
         if ui
             .add_enabled(
                 busy.is_none(),
-                egui::Button::new(format!("✦ {}", i18n::t("prune_dangling")))
+                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_dangling")))
                     .min_size(egui::vec2(0.0, 28.0)),
             )
             .on_hover_text(i18n::t("scope_dangling"))
@@ -1704,7 +1716,7 @@ fn view_images(
         if ui
             .add_enabled(
                 busy.is_none(),
-                egui::Button::new(format!("✦ {}", i18n::t("prune_all_unused")))
+                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_all_unused")))
                     .min_size(egui::vec2(0.0, 28.0)),
             )
             .on_hover_text(i18n::t("scope_all_unused"))
@@ -1784,7 +1796,7 @@ fn view_images(
                         );
                     });
                     row.col(|ui| {
-                        if action_button(ui, "🗑", i18n::t("delete")).clicked() {
+                        if action_button(ui, icons::TRASH, i18n::t("delete")).clicked() {
                             let _ = job_tx.send(Job::RemoveImage { id: im.id.clone() });
                         }
                     });
@@ -1808,7 +1820,7 @@ fn view_volumes(
         if ui
             .add_enabled(
                 busy.is_none(),
-                egui::Button::new(format!("✦ {}", i18n::t("clean_volumes")))
+                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("clean_volumes")))
                     .min_size(egui::vec2(0.0, 28.0)),
             )
             .hand(ui)
@@ -1864,7 +1876,8 @@ fn view_volumes(
                         state_badge(ui, if v.in_use { "running" } else { "exited" });
                     });
                     row.col(|ui| {
-                        if !v.in_use && action_button(ui, "🗑", i18n::t("delete")).clicked() {
+                        if !v.in_use && action_button(ui, icons::TRASH, i18n::t("delete")).clicked()
+                        {
                             let _ = job_tx.send(Job::RemoveVolume {
                                 name: v.name.clone(),
                             });
@@ -1906,8 +1919,12 @@ fn view_cache(
         if ui
             .add_enabled(
                 busy.is_none(),
-                egui::Button::new(format!("✦ {}", i18n::t("prune_cache_unused")))
-                    .min_size(egui::vec2(0.0, 28.0)),
+                egui::Button::new(format!(
+                    "{} {}",
+                    icons::BROOM,
+                    i18n::t("prune_cache_unused")
+                ))
+                .min_size(egui::vec2(0.0, 28.0)),
             )
             .on_hover_text(i18n::t("scope_cache_unused"))
             .hand(ui)
@@ -1920,7 +1937,7 @@ fn view_cache(
         if ui
             .add_enabled(
                 busy.is_none(),
-                egui::Button::new(format!("✦ {}", i18n::t("prune_cache_all")))
+                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_cache_all")))
                     .min_size(egui::vec2(0.0, 28.0)),
             )
             .on_hover_text(i18n::t("scope_cache_all"))

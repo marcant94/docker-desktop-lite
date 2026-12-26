@@ -37,8 +37,11 @@ tag `v*`; `desplegar.sh` solo valida el perfil release con `cargo check`.
 - `src/ui.rs` — UI egui: dashboard de espacio, tablas, diálogos de prune
 - `src/i18n.rs` — cadenas ES/EN con detección del idioma del SO
 - `src/theme.rs` — temas (claro/oscuro/HUD) y paletas de acento
-- `assets/fonts/` — fuentes embebidas del tema HUD (Orbitron y Share Tech Mono,
-  licencia SIL OFL; ver `OFL-*.txt` en la misma carpeta)
+- `src/icons.rs` — constantes de iconos (códigos PUA de Phosphor)
+- `assets/fonts/` — fuentes embebidas: Orbitron y Share Tech Mono para el tema
+  HUD (SIL OFL, ver `OFL-*.txt`) y un subconjunto de Phosphor Icons para los
+  iconos (MIT, ver `LICENSE-Phosphor.txt`). Para regenerar el subconjunto:
+  `./assets/fonts/regen-phosphor.sh`
 - `src/settings.rs` — preferencias persistentes en `~/.config/docker-desktop-lite/settings.json`
 
 ## Releases
