@@ -120,29 +120,53 @@ fn setup_fonts(ctx: &eframe::egui::Context) {
 
 #[cfg(test)]
 mod font_tests {
-    /// Las fuentes embebidas deben parsear: si el asset se corrompe o se
-    /// sustituye por una fuente variable, egui fallaría al arrancar.
+    use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
+
+    const EMBEDDED: [(&str, &[u8]); 3] = [
+        (
+            "OrbitronRegular",
+            include_bytes!("../assets/fonts/Orbitron-Regular.ttf"),
+        ),
+        (
+            "OrbitronBold",
+            include_bytes!("../assets/fonts/Orbitron-Bold.ttf"),
+        ),
+        (
+            "ShareTechMono",
+            include_bytes!("../assets/fonts/ShareTechMono-Regular.ttf"),
+        ),
+    ];
+
+    /// Carga cada fuente embebida como ÚNICA familia (sin fallback) y comprueba
+    /// qué glifos resuelve. Sirve de doble verificación: si el asset se
+    /// corrompe, egui no resolvería ni la 'A'.
+    fn glyphs_of(name: &str, bytes: &'static [u8], chars: &str) -> Vec<(char, bool)> {
+        let ctx = egui::Context::default();
+        let mut fonts = FontDefinitions::default();
+        fonts
+            .font_data
+            .insert(name.to_string(), FontData::from_static(bytes).into());
+        fonts
+            .families
+            .insert(FontFamily::Name("Solo".into()), vec![name.to_string()]);
+        ctx.set_fonts(fonts);
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+
+        let font = egui::FontId::new(14.0, FontFamily::Name("Solo".into()));
+        chars
+            .chars()
+            .map(|c| (c, ctx.fonts_mut(|f| f.has_glyph(&font, c))))
+            .collect()
+    }
+
     #[test]
-    fn embedded_fonts_parse_and_have_wildcard() {
-        let cases: [(&str, &[u8]); 3] = [
-            (
-                "Orbitron-Regular",
-                include_bytes!("../assets/fonts/Orbitron-Regular.ttf"),
-            ),
-            (
-                "Orbitron-Bold",
-                include_bytes!("../assets/fonts/Orbitron-Bold.ttf"),
-            ),
-            (
-                "ShareTechMono",
-                include_bytes!("../assets/fonts/ShareTechMono-Regular.ttf"),
-            ),
-        ];
-        for (name, bytes) in cases {
+    fn embedded_fonts_parse_and_have_latin_glyphs() {
+        for (name, bytes) in EMBEDDED {
             assert!(bytes.len() > 10_000, "{name}: sospechosamente pequeño");
-            let face = ttf_parser::Face::parse(bytes, 0)
-                .unwrap_or_else(|e| panic!("{name}: no parsea: {e:?}"));
-            assert!(face.glyph_index('A').is_some(), "{name}: no tiene 'A'");
+            for (ch, ok) in glyphs_of(name, bytes, "AaÁ1") {
+                assert!(ok, "{name}: no resuelve '{ch}'");
+            }
         }
     }
 
@@ -150,13 +174,9 @@ mod font_tests {
     /// fallback. Si algún día las fuentes los traen, sobra complejidad.
     #[test]
     fn embedded_fonts_lack_icon_glyphs_so_fallback_is_required() {
-        let bytes = include_bytes!("../assets/fonts/Orbitron-Bold.ttf");
-        let face = ttf_parser::Face::parse(bytes, 0).unwrap();
-        for ch in ['↓', '●', '■'] {
-            assert!(
-                face.glyph_index(ch).is_none(),
-                "Orbitron ya incluye {ch}: revisar el fallback"
-            );
+        let (name, bytes) = EMBEDDED[1]; // Orbitron Bold
+        for (ch, ok) in glyphs_of(name, bytes, "↓●■") {
+            assert!(!ok, "Orbitron ya incluye {ch}: revisar el fallback");
         }
     }
 }
