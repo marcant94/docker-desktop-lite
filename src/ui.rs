@@ -111,6 +111,128 @@ fn hud_badge(ui: &mut egui::Ui, state: &str, bg: egui::Color32, fg: egui::Color3
     painter.galley(pos, galley, fg);
 }
 
+/// Rejilla de fondo del tema HUD.
+///
+/// Se pinta con líneas directas (~76 segmentos a opacidad 4,5 %) en vez de
+/// cachearla en textura: a pantalla completa son ~0,1 ms y evitamos ~3 MB de
+/// VRAM más la lógica de invalidar la textura al redimensionar.
+fn hud_grid(ui: &egui::Ui) {
+    let (th, accent) = theme::current();
+    if th != Theme::Hud {
+        return;
+    }
+    let rect = ui.max_rect();
+    let painter = ui.painter();
+    let step = GRID_STEP;
+    let stroke = egui::Stroke::new(1.0, accent.color().gamma_multiply(0.045));
+    for x in grid_positions(rect.left(), rect.right(), step) {
+        painter.line_segment(
+            [egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())],
+            stroke,
+        );
+    }
+    for y in grid_positions(rect.top(), rect.bottom(), step) {
+        painter.line_segment(
+            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+            stroke,
+        );
+    }
+}
+
+/// Paso de la rejilla HUD, en puntos.
+const GRID_STEP: f32 = 24.0;
+
+/// Posiciones de las líneas de rejilla entre `min` y `max`.
+///
+/// Se alinean a múltiplos del paso (no a `min`), para que la rejilla no
+/// "baile" al mover o redimensionar la ventana.
+fn grid_positions(min: f32, max: f32, step: f32) -> Vec<f32> {
+    let mut out = Vec::new();
+    let mut v = (min / step).floor() * step;
+    while v <= max {
+        if v >= min {
+            out.push(v);
+        }
+        v += step;
+    }
+    out
+}
+
+/// Marco HUD de la tabla: corchetes en las esquinas y línea superior con glow.
+///
+/// epaint no tiene blur para formas, así que el glow se simula con tres trazos
+/// superpuestos (ancho decreciente, alfa creciente). En fondo oscuro engaña
+/// bien al ojo y cuesta tres segmentos.
+fn hud_table_frame(ui: &egui::Ui, rect: egui::Rect) {
+    let (th, accent) = theme::current();
+    if th != Theme::Hud {
+        return;
+    }
+    let acc = accent.color();
+    let painter = ui.painter();
+    let r = rect.expand(3.0);
+
+    let y = r.top();
+    let line = |w: f32, a: f32| {
+        painter.line_segment(
+            [egui::pos2(r.left(), y), egui::pos2(r.right(), y)],
+            egui::Stroke::new(w, acc.gamma_multiply(a)),
+        );
+    };
+    line(3.0, 0.10);
+    line(1.5, 0.30);
+    line(1.0, 0.90);
+
+    let len = 16.0;
+    for (corner, dx, dy) in [
+        (r.left_top(), 1.0, 1.0),
+        (r.right_top(), -1.0, 1.0),
+        (r.left_bottom(), 1.0, -1.0),
+        (r.right_bottom(), -1.0, -1.0),
+    ] {
+        painter.line_segment(
+            [corner, egui::pos2(corner.x + dx * len, corner.y)],
+            egui::Stroke::new(2.0, acc),
+        );
+        painter.line_segment(
+            [corner, egui::pos2(corner.x, corner.y + dy * len)],
+            egui::Stroke::new(2.0, acc),
+        );
+    }
+}
+
+/// Barra proporcional 0-100 % del HUD, con etiqueta y porcentaje al lado.
+///
+/// Sustituye a las sparklines animadas: se redibuja solo cuando llegan stats
+/// nuevas (cada ciclo de refresco), no a 60 fps.
+fn mini_bar(ui: &mut egui::Ui, label: &str, pct: f64) {
+    let (_, accent) = theme::current();
+    let acc = accent.color();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        ui.small(label);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(52.0, 6.0), egui::Sense::hover());
+        let painter = ui.painter();
+        painter.rect_filled(rect, 0, egui::Color32::from_rgb(22, 30, 40));
+        let frac = (pct.clamp(0.0, 100.0) / 100.0) as f32;
+        if frac > 0.0 {
+            let w = (rect.width() * frac).max(1.0);
+            painter.rect_filled(
+                egui::Rect::from_min_size(rect.min, egui::vec2(w, rect.height())),
+                0,
+                acc,
+            );
+        }
+        painter.rect_stroke(
+            rect,
+            0,
+            egui::Stroke::new(1.0, egui::Color32::from_rgb(38, 52, 66)),
+            egui::StrokeKind::Inside,
+        );
+        ui.small(format!("{pct:.0}%"));
+    });
+}
+
 /// Título de sección. En HUD: mayúsculas con tracking y barra de acento.
 fn section_title(ui: &mut egui::Ui, text: &str) {
     let (th, accent) = theme::current();
@@ -652,6 +774,8 @@ impl eframe::App for App {
         self.show_detail_panel(ui);
 
         egui::CentralPanel::default().show(ui, |ui| {
+            // Rejilla HUD al fondo: se pinta antes que el contenido.
+            hud_grid(ui);
             if self.client.is_none() {
                 ui.label(i18n::t("docker_down"));
                 return;
@@ -1079,6 +1203,10 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
         ui.checkbox(show_stopped_mut, i18n::t("show_stopped"))
             .hand(ui);
     });
+    // Altura de fila según el tamaño de letra: en HUD la celda de stats mete
+    // 4 líneas y con fuentes grandes 72 px se quedaban cortas.
+    let line_h = ui.text_style_height(&egui::TextStyle::Small);
+    let row_h = 72.0_f32.max(line_h * 4.2 + 8.0);
     // Altura acotada al contenido: cabecera + N filas. Sin esto, las
     // líneas de redimensionado de columnas (p0=table_top, p1=bottom del
     // panel) atraviesan la zona de logs. Con scroll solo si hay +8 filas.
@@ -1086,8 +1214,8 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
         .iter()
         .filter(|c| show_stopped || c.state == "running")
         .count();
-    let table_h = (20.0 + n_rows as f32 * 72.0 + 8.0).min(20.0 + 8.0 * 72.0);
-    egui::ScrollArea::vertical()
+    let table_h = (20.0 + n_rows as f32 * row_h + 8.0).min(20.0 + 8.0 * row_h);
+    let table_out = egui::ScrollArea::vertical()
         .id_salt("containers-table")
         .max_height(table_h)
         .auto_shrink([false, true])
@@ -1146,7 +1274,7 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                         // Una sola fila por contenedor (72px): dos niveles dentro de
                         // cada celda. Así el pijama cubre todo y no hay filas sueltas.
                         // Línea fina gris entre filas, estilo Portainer.
-                        body.row(72.0, |mut row| {
+                        body.row(row_h, |mut row| {
                             if !first {
                                 row.set_overline(true);
                             }
@@ -1170,22 +1298,38 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                                     });
                                 });
                             });
-                            // Stats en 3 líneas: CPU+MEM, NET, puertos.
+                            // Stats: en HUD barras CPU/MEM, en claro/oscuro texto.
                             row.col(|ui| {
+                                let hud = theme::current().0 == Theme::Hud;
                                 ui.vertical(|ui| {
+                                    // HUD mete 4 líneas en la fila de 72 px.
+                                    if hud {
+                                        ui.spacing_mut().item_spacing.y = 1.0;
+                                    }
                                     match stats.get(&c.id) {
                                         Some(s) if c.state == "running" => {
-                                            ui.small(format!(
-                                                "CPU {:.0}% · MEM {} ({:.0}%)",
-                                                s.cpu_pct,
-                                                fmt_bytes(s.mem_usage as i64),
-                                                s.mem_pct
-                                            ));
-                                            ui.small(format!(
-                                                "NET ↓{} ↑{}",
-                                                fmt_bytes(s.net_rx as i64),
-                                                fmt_bytes(s.net_tx as i64),
-                                            ));
+                                            if hud {
+                                                mini_bar(ui, "CPU", s.cpu_pct);
+                                                mini_bar(ui, "MEM", s.mem_pct);
+                                                ui.small(format!(
+                                                    "{} ↓{} ↑{}",
+                                                    fmt_bytes(s.mem_usage as i64),
+                                                    fmt_bytes(s.net_rx as i64),
+                                                    fmt_bytes(s.net_tx as i64),
+                                                ));
+                                            } else {
+                                                ui.small(format!(
+                                                    "CPU {:.0}% · MEM {} ({:.0}%)",
+                                                    s.cpu_pct,
+                                                    fmt_bytes(s.mem_usage as i64),
+                                                    s.mem_pct
+                                                ));
+                                                ui.small(format!(
+                                                    "NET ↓{} ↑{}",
+                                                    fmt_bytes(s.net_rx as i64),
+                                                    fmt_bytes(s.net_tx as i64),
+                                                ));
+                                            }
                                         }
                                         _ => {
                                             ui.small("—");
@@ -1285,6 +1429,8 @@ fn view_containers(ui: &mut egui::Ui, v: ContainersView<'_>) {
                     }
                 });
         });
+    // Marco HUD alrededor de la tabla (solo tema HUD).
+    hud_table_frame(ui, table_out.inner_rect);
     if containers.is_empty() {
         ui.label(i18n::t("no_data"));
     }
@@ -1944,5 +2090,43 @@ mod status_tests {
             short_status("Exited (137) 43 hours ago"),
             "Detenido · hace 1 d"
         );
+    }
+}
+
+#[cfg(test)]
+mod hud_grid_tests {
+    use super::*;
+
+    #[test]
+    fn grid_lines_sit_on_multiples_of_the_step() {
+        for pos in grid_positions(13.0, 1000.0, 24.0) {
+            assert_eq!(pos % 24.0, 0.0, "línea fuera de la rejilla en {pos}");
+        }
+    }
+
+    #[test]
+    fn grid_does_not_dance_when_the_window_moves() {
+        // Desplazar el origen 7 px no debe cambiar la fase de la rejilla.
+        let a = grid_positions(0.0, 240.0, 24.0);
+        let b = grid_positions(7.0, 247.0, 24.0);
+        for p in &a {
+            if *p >= 24.0 && *p <= 240.0 {
+                assert!(b.contains(p), "la línea {p} desapareció al mover");
+            }
+        }
+    }
+
+    #[test]
+    fn grid_is_bounded_and_covers_the_range() {
+        let lines = grid_positions(0.0, 1200.0, 24.0);
+        assert!(lines.len() >= 50 && lines.len() <= 52, "{}", lines.len());
+        assert_eq!(lines.first(), Some(&0.0));
+        assert!(lines.last().unwrap() <= &1200.0);
+        assert!(lines.last().unwrap() > &(1200.0 - 24.0));
+    }
+
+    #[test]
+    fn grid_with_zero_range_draws_nothing() {
+        assert!(grid_positions(100.0, 100.0, 24.0).is_empty());
     }
 }
