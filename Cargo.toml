@@ -1,6 +1,6 @@
 [package]
 name = "docker-desktop-lite"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "Lightweight Docker desktop manager focused on reclaiming disk space (ES/EN, light/dark)"
 license = "MIT OR Apache-2.0"
