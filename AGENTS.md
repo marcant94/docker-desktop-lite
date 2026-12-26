@@ -49,5 +49,7 @@ Instrucciones para agentes que trabajen en este repositorio.
   crea el tag local y hace push a `release`. El binario release lo compila
   GitHub Actions; no hace falta `cargo build --release` en local.
 - `.github/workflows/release.yml` compila Linux y Windows, empaqueta `.deb`,
-  calcula checksums y publica el GitHub Release.
+  calcula checksums y publica el GitHub Release. Antes, audita las
+  dependencias con `cargo audit`: una vulnerabilidad conocida (RustSec) bloquea
+  el release; los avisos de crates sin mantenimiento no.
 - No publiques a crates.io.

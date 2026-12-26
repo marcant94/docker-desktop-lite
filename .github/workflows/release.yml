@@ -9,6 +9,19 @@ permissions:
   contents: write
 
 jobs:
+  audit:
+    name: auditoría (RustSec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # Falla solo con vulnerabilidades; los avisos (p. ej. chrono sin
+      # mantenimiento) no bloquean el release.
+      - name: Auditar dependencias
+        run: cargo audit
+
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -55,7 +68,7 @@ jobs:
           path: dist/*
 
   release:
-    needs: build
+    needs: [build, audit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
