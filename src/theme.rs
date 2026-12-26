@@ -245,6 +245,56 @@ pub fn state_badge_colors(state: &str) -> (Color32, Color32) {
     }
 }
 
+/// Tono semántico de una acción de limpieza.
+///
+/// `Safe` borra sólo lo que ya no se usa nunca (huérfanas, caché sin usar);
+/// `Destructive` fuerza el borrado de cosas que aún pueden reutilizarse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionTone {
+    Safe,
+    Destructive,
+}
+
+/// Colores `(fondo, borde, texto)` para un botón de acción con tono semántico.
+///
+/// Verde para lo seguro y rojo para lo destructivo, adaptados al tema activo
+/// para que el texto contraste en claro, oscuro y HUD.
+pub fn action_button_colors(tone: ActionTone) -> (Color32, Color32, Color32) {
+    let theme = current().0;
+    match (theme, tone) {
+        (Theme::Light, ActionTone::Safe) => (
+            Color32::from_rgb(226, 244, 232),
+            Color32::from_rgb(96, 160, 112),
+            Color32::from_rgb(22, 90, 42),
+        ),
+        (Theme::Light, ActionTone::Destructive) => (
+            Color32::from_rgb(253, 235, 233),
+            Color32::from_rgb(214, 116, 110),
+            Color32::from_rgb(145, 30, 24),
+        ),
+        (Theme::Hud, ActionTone::Safe) => (
+            Color32::from_rgb(12, 34, 24),
+            Color32::from_rgb(42, 112, 70),
+            Color32::from_rgb(134, 239, 172),
+        ),
+        (Theme::Hud, ActionTone::Destructive) => (
+            Color32::from_rgb(40, 16, 18),
+            Color32::from_rgb(132, 44, 44),
+            Color32::from_rgb(254, 202, 202),
+        ),
+        (_, ActionTone::Safe) => (
+            Color32::from_rgb(20, 44, 30),
+            Color32::from_rgb(52, 130, 80),
+            Color32::from_rgb(170, 235, 190),
+        ),
+        (_, ActionTone::Destructive) => (
+            Color32::from_rgb(56, 22, 22),
+            Color32::from_rgb(160, 56, 56),
+            Color32::from_rgb(255, 200, 195),
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,6 +374,41 @@ mod tests {
         );
         assert_ne!(state_badge_colors("exited").1, Accent::Red.color());
 
+        set_current(Theme::Dark, Accent::Cyan);
+    }
+
+    #[test]
+    fn action_tones_are_green_vs_red_and_theme_aware() {
+        for theme in [Theme::Light, Theme::Dark, Theme::Hud] {
+            set_current(theme, Accent::Cyan);
+            let (fill_s, stroke_s, text_s) = action_button_colors(ActionTone::Safe);
+            let (fill_d, stroke_d, text_d) = action_button_colors(ActionTone::Destructive);
+
+            assert_ne!(fill_s, fill_d, "{theme:?}: mismo fondo");
+            assert_ne!(text_s, text_d, "{theme:?}: mismo texto");
+            // Verde dominante en el tono seguro; rojo dominante en el destructivo.
+            let safe = text_s;
+            let destr = text_d;
+            assert!(
+                safe.g() > safe.r() && safe.g() > safe.b(),
+                "{theme:?}: el tono seguro no es verdoso: {safe:?}"
+            );
+            assert!(
+                destr.r() > destr.g() && destr.r() > destr.b(),
+                "{theme:?}: el tono destructivo no es rojizo: {destr:?}"
+            );
+            assert_ne!(stroke_s, fill_s, "{theme:?}: borde y fondo seguro iguales");
+            assert_ne!(
+                stroke_d, fill_d,
+                "{theme:?}: borde y fondo destructivo iguales"
+            );
+        }
+        // El tono seguro debe cambiar entre claro y oscuro (adaptado al tema).
+        set_current(Theme::Light, Accent::Cyan);
+        let light_safe = action_button_colors(ActionTone::Safe);
+        set_current(Theme::Dark, Accent::Cyan);
+        let dark_safe = action_button_colors(ActionTone::Safe);
+        assert_ne!(light_safe, dark_safe, "el tono no se adapta al tema");
         set_current(Theme::Dark, Accent::Cyan);
     }
 }

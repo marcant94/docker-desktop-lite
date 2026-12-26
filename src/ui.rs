@@ -286,6 +286,29 @@ fn action_button(ui: &mut egui::Ui, icon: &str, tooltip: String) -> egui::Respon
     action_button_sized(ui, icon, tooltip, 13.0)
 }
 
+/// Botón de limpieza con tono semántico: verde si sólo borra lo que ya no se
+/// usa (seguro, sin confirmación) y rojo si fuerza el borrado de algo que aún
+/// puede usarse (destructivo, con confirmación).
+fn tone_button(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    icon: &str,
+    label: String,
+    tooltip: String,
+    tone: theme::ActionTone,
+) -> egui::Response {
+    let (fill, stroke, text) = theme::action_button_colors(tone);
+    ui.add_enabled(
+        enabled,
+        egui::Button::new(egui::RichText::new(format!("{icon} {label}")).color(text))
+            .fill(fill)
+            .stroke(egui::Stroke::new(1.0, stroke))
+            .min_size(egui::vec2(0.0, 28.0)),
+    )
+    .on_hover_text(tooltip)
+    .hand(ui)
+}
+
 fn action_button_sized(
     ui: &mut egui::Ui,
     icon: &str,
@@ -1699,29 +1722,29 @@ fn view_images(
     ui.horizontal(|ui| {
         section_title(ui, &i18n::t("nav_images"));
         // Huérfanas: seguro, sin confirmación.
-        if ui
-            .add_enabled(
-                busy.is_none(),
-                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_dangling")))
-                    .min_size(egui::vec2(0.0, 28.0)),
-            )
-            .on_hover_text(i18n::t("scope_dangling"))
-            .hand(ui)
-            .clicked()
+        if tone_button(
+            ui,
+            busy.is_none(),
+            icons::BROOM,
+            i18n::t("prune_dangling"),
+            i18n::t("scope_dangling"),
+            theme::ActionTone::Safe,
+        )
+        .clicked()
         {
             *busy = Some(prune_label(PruneKind::Images, false));
             let _ = job_tx.send(Job::PruneImages { all: false });
         }
         // Todas las no usadas: destructivo, pide confirmación.
-        if ui
-            .add_enabled(
-                busy.is_none(),
-                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_all_unused")))
-                    .min_size(egui::vec2(0.0, 28.0)),
-            )
-            .on_hover_text(i18n::t("scope_all_unused"))
-            .hand(ui)
-            .clicked()
+        if tone_button(
+            ui,
+            busy.is_none(),
+            icons::BROOM,
+            i18n::t("prune_all_unused"),
+            i18n::t("scope_all_unused"),
+            theme::ActionTone::Destructive,
+        )
+        .clicked()
         {
             *prune_dialog = Some(PruneDialog {
                 kind: PruneKind::Images,
@@ -1817,14 +1840,16 @@ fn view_volumes(
 ) {
     ui.horizontal(|ui| {
         section_title(ui, &i18n::t("nav_volumes"));
-        if ui
-            .add_enabled(
-                busy.is_none(),
-                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("clean_volumes")))
-                    .min_size(egui::vec2(0.0, 28.0)),
-            )
-            .hand(ui)
-            .clicked()
+        // La poda de volúmenes sólo borra los no usados: acción segura.
+        if tone_button(
+            ui,
+            busy.is_none(),
+            icons::BROOM,
+            i18n::t("clean_volumes"),
+            i18n::t("prune_volumes_body"),
+            theme::ActionTone::Safe,
+        )
+        .clicked()
         {
             *prune_dialog = Some(PruneDialog {
                 kind: PruneKind::Volumes,
@@ -1916,33 +1941,29 @@ fn view_cache(
         section_title(ui, &i18n::t("nav_cache"));
         ui.add_space(12.0);
         // Caché sin usar: seguro, sin confirmación.
-        if ui
-            .add_enabled(
-                busy.is_none(),
-                egui::Button::new(format!(
-                    "{} {}",
-                    icons::BROOM,
-                    i18n::t("prune_cache_unused")
-                ))
-                .min_size(egui::vec2(0.0, 28.0)),
-            )
-            .on_hover_text(i18n::t("scope_cache_unused"))
-            .hand(ui)
-            .clicked()
+        if tone_button(
+            ui,
+            busy.is_none(),
+            icons::BROOM,
+            i18n::t("prune_cache_unused"),
+            i18n::t("scope_cache_unused"),
+            theme::ActionTone::Safe,
+        )
+        .clicked()
         {
             *busy = Some(prune_label(PruneKind::Cache, false));
             let _ = job_tx.send(Job::PruneCache { all: false });
         }
         // Toda la caché: destructivo, pide confirmación.
-        if ui
-            .add_enabled(
-                busy.is_none(),
-                egui::Button::new(format!("{} {}", icons::BROOM, i18n::t("prune_cache_all")))
-                    .min_size(egui::vec2(0.0, 28.0)),
-            )
-            .on_hover_text(i18n::t("scope_cache_all"))
-            .hand(ui)
-            .clicked()
+        if tone_button(
+            ui,
+            busy.is_none(),
+            icons::BROOM,
+            i18n::t("prune_cache_all"),
+            i18n::t("scope_cache_all"),
+            theme::ActionTone::Destructive,
+        )
+        .clicked()
         {
             *prune_dialog = Some(PruneDialog {
                 kind: PruneKind::Cache,
