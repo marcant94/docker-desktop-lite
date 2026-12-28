@@ -5,6 +5,9 @@ Instrucciones para agentes que trabajen en este repositorio.
 ## Comandos
 
 - Arrancar la app: `./local-arrancar.sh` (equivale a `cargo run`).
+- Limpiar artefactos superados de `target/`: `./local-limpiar.sh` (usa
+  `cargo-prune-superseded`, que conserva el build más reciente de cada unidad y
+  todo lo modificado en la ventana; por defecto 7 días).
 - Tests: `cargo test`.
 - Formato y lints (obligatorios antes de dar por terminado un cambio):
   `cargo fmt --check` y `cargo clippy --all-targets -- -D warnings`.

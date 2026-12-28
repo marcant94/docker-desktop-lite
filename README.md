@@ -27,8 +27,11 @@ Binario en `target/release/docker-desktop-lite` (~9 MB, sin dependencias web).
 Para desarrollo local, `./local-arrancar.sh` basta: usa `cargo run` con el
 perfil `dev`, configurado sin debuginfo ni incrementales (~894 MB de
 artefactos en vez de ~2,9 GB). Lo mismo aplica a `cargo test` y
-`cargo clippy`. Los binarios de release los genera GitHub Actions desde un
-tag `v*`; `desplegar.sh` solo valida el perfil release con `cargo check`.
+`cargo clippy`. Para retirar artefactos superados de `target/` sin borrar la
+caché actual: `./local-limpiar.sh` (requiere
+`cargo install --locked cargo-prune-superseded`; por defecto conserva lo
+modificado en los últimos 7 días). Los binarios de release los genera GitHub Actions desde
+un tag `v*`; `desplegar.sh` solo valida el perfil release con `cargo check`.
 
 ## Estructura
 
